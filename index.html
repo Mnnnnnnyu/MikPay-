@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MikBank</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#0e0f14;color:#fff}
+body.light{background:#f4f6fb;color:#000}
+.hidden{display:none}
+button{cursor:pointer}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:none;background:#1c1f2a;color:#fff}
+body.light input,body.light textarea{background:#fff;color:#000}
+.btn{padding:14px;border-radius:14px;border:none;background:#4f7cff;color:#fff;font-weight:600;margin-top:10px}
+.btn.gray{background:#2a2e3f}
+.btn.red{background:#ff4f4f}
+.card{background:#151824;border-radius:18px;padding:16px;margin:14px}
+body.light .card{background:#fff}
+.top{display:flex;justify-content:space-between;align-items:center}
+.gear{font-size:22px;cursor:pointer}
+.overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:center}
+.modal{background:#111421;border-radius:18px;padding:20px;width:90%;max-width:420px}
+body.light .modal{background:#fff}
+.close{float:right;cursor:pointer}
+.balance{font-size:28px;font-weight:bold}
+.item{padding:8px 0;border-bottom:1px solid #222}
+.muted{color:#aaa;font-size:13px}
+.switch{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth">
+  <div class="modal">
+    <h2>MikBank</h2>
+    <input id="email" placeholder="Email">
+    <input id="pass" type="password" placeholder="Пароль">
+    <button class="btn" onclick="login()">Войти</button>
+    <button class="btn gray" onclick="register()">Регистрация</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div class="card top">
+    <div>MikBank</div>
+    <div class="gear" onclick="openSettings()">⚙️</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Баланс</div>
+    <div class="balance" id="bal">0 ₽</div>
+    <button class="btn" onclick="pay()">Оплатить</button>
+  </div>
+
+  <div class="card">
+    <h3>История операций</h3>
+    <div id="hist"></div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="overlay hidden">
+  <div class="modal">
+    <span class="close" onclick="closeSettings()">✕</span>
+    <h3>Настройки</h3>
+
+    <div class="card">
+      <b>Профиль</b>
+      <div class="muted" id="profileEmail"></div>
+      <div class="muted" id="profileRole"></div>
+    </div>
+
+    <div class="card">
+      <b>Безопасность</b>
+      <button class="btn gray" onclick="changePass()">Сменить пароль</button>
+    </div>
+
+    <div class="card">
+      <b>Уведомления</b>
+      <div class="switch">Платежи <input type="checkbox" checked></div>
+      <div class="switch">Финансы <input type="checkbox" checked></div>
+    </div>
+
+    <div class="card">
+      <b>Внешний вид</b>
+      <button class="btn gray" onclick="toggleTheme()">Сменить тему</button>
+    </div>
+
+    <div class="card">
+      <b>Лимиты</b>
+      <div class="muted">Комиссия сервиса: 3,5%</div>
+    </div>
+
+    <button class="btn gray" onclick="openSupport()">Техподдержка</button>
+    <button class="btn gray" onclick="openFinance()">Финансовая панель</button>
+    <button class="btn red" onclick="logout()">Выйти</button>
+  </div>
+</div>
+
+<!-- SUPPORT -->
+<div id="support" class="overlay hidden">
+  <div class="modal">
+    <span class="close" onclick="closeSupport()">✕</span>
+    <h3>Техподдержка</h3>
+    <p class="muted">mrmisha186@gmail.com</p>
+    <textarea placeholder="Сообщение"></textarea>
+    <button class="btn">Отправить</button>
+  </div>
+</div>
+
+<!-- FINANCE -->
+<div id="financePanel" class="overlay hidden">
+  <div class="modal">
+    <span class="close" onclick="closeFinance()">✕</span>
+    <h3>Финансовая панель</h3>
+    <div class="card">
+      <div class="muted">Доход платформы</div>
+      <div class="balance" id="finTotal">0 ₽</div>
+    </div>
+    <div id="finHist"></div>
+  </div>
+</div>
+
+<script>
+const ADMIN_EMAIL="mrmisha186@gmail.com";
+const ADMIN_PASS="world703";
+const COMMISSION=0.035;
+
+let currentUser=null;
+let users={};
+let financeData={total:0,ops:[]};
+
+const $=id=>document.getElementById(id);
+
+function login(){
+  const e=email.value,p=pass.value;
+  if(users[e]?.p===p || (e===ADMIN_EMAIL && p===ADMIN_PASS)){
+    currentUser=e;
+    auth.classList.add("hidden");
+    app.classList.remove("hidden");
+    profileEmail.innerText="Email: "+e;
+    profileRole.innerText=e===ADMIN_EMAIL?"Роль: Администратор":"Роль: Пользователь";
+    render();
+  } else alert("Неверные данные");
+}
+
+function register(){
+  const e=email.value,p=pass.value;
+  if(!e||!p) return alert("Заполните поля");
+  if(users[e]) return alert("Уже существует");
+  users[e]={p,b:0,h:[]};
+  alert("Аккаунт создан");
+}
+
+function logout(){location.reload();}
+function changePass(){alert("Смена пароля будет подключена позже");}
+
+function pay(){
+  const sum=1000;
+  users[currentUser].b+=sum;
+  users[currentUser].h.unshift("Оплата "+sum+" ₽");
+  const fee=Math.round(sum*COMMISSION);
+  financeData.total+=fee;
+  financeData.ops.unshift("Комиссия +"+fee+" ₽");
+  render();
+}
+
+function render(){
+  bal.innerText=users[currentUser]?.b+" ₽";
+  hist.innerHTML=users[currentUser]?.h.map(x=>`<div class="item">${x}</div>`).join("");
+}
+
+function toggleTheme(){document.body.classList.toggle("light")}
+function openSettings(){settings.classList.remove("hidden")}
+function closeSettings(){settings.classList.add("hidden")}
+function openSupport(){support.classList.remove("hidden")}
+function closeSupport(){support.classList.add("hidden")}
+
+function openFinance(){
+  if(currentUser!==ADMIN_EMAIL)return alert("Нет доступа");
+  finTotal.innerText=financeData.total+" ₽";
+  finHist.innerHTML=financeData.ops.map(x=>`<div class="item">${x}</div>`).join("");
+  financePanel.classList.remove("hidden");
+}
+function closeFinance(){financePanel.classList.add("hidden")}
+</script>
+
+</body>
+</html>
